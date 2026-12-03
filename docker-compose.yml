@@ -66,6 +66,7 @@ services:
   library-events-producer:
     profiles: ["apps"]
     build: ./library-events-producer
+    image: library-events-producer:latest
     container_name: library-events-producer
     ports:
       - "8080:8080"
@@ -80,6 +81,7 @@ services:
   library-events-consumer:
     profiles: ["apps"]
     build: ./library-events-consumer
+    image: library-events-consumer:latest
     container_name: library-events-consumer
     ports:
       - "8081:8081"
