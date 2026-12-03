@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5434/library_events
+    username: library
+    password: library
+  kafka:
+    bootstrap-servers: localhost:9092
+  docker:
+    compose:
+      file: ../docker-compose.yml
+      lifecycle-management: start-only
+      skip:
+        in-tests: true

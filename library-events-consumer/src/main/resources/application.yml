@@ -1,0 +1,82 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: library-events-consumer
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  jpa:
+    # Şemayı Flyway yönetir; Hibernate yalnızca entity'lerin tablolarla uyumlu olduğunu doğrular
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  kafka:
+    consumer:
+      group-id: library-events-listener-group
+      auto-offset-reset: earliest
+      # Producer transaction kullandığı için yalnızca commit edilmiş mesajları oku
+      isolation-level: read_committed
+      key-deserializer: org.apache.kafka.common.serialization.IntegerDeserializer
+      # ErrorHandlingDeserializer, bozuk bir mesaj yüzünden consumer'ın sonsuz döngüye girmesini engeller:
+      # asıl deserializer hata verirse exception'ı error handler'a iletir, kayıt DLT'ye gider.
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      max-poll-records: 100
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.value.default.type: com.learnkafka.dto.LibraryEventDto
+        spring.json.use.type.headers: false
+        spring.json.trusted.packages: com.learnkafka.dto
+        # Zamanlama ayarları (Kafka varsayılanları, bilinçli olarak burada gösteriliyor)
+        session.timeout.ms: 45000         # bu süre heartbeat gelmezse consumer gruptan çıkarılır
+        heartbeat.interval.ms: 3000       # group coordinator'a heartbeat sıklığı
+        max.poll.interval.ms: 300000      # iki poll() arası en uzun süre; aşılırsa rebalance olur
+        fetch.min.bytes: 1                # broker en az bu kadar veri birikince cevap verir
+        fetch.max.wait.ms: 500            # fetch.min.bytes dolmasa bile en fazla bu kadar bekler
+        request.timeout.ms: 30000
+    producer:
+      # Yalnızca dead letter topic'e yazmak için kullanılır
+      key-serializer: org.apache.kafka.common.serialization.IntegerSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      acks: all
+      properties:
+        spring.json.add.type.headers: false
+    listener:
+      # 3 partition için 3 consumer thread'i: her thread bir partition okur
+      concurrency: 3
+      ack-mode: ${app.kafka.ack-mode}
+
+app:
+  kafka:
+    topic: library-events
+    dlt-topic: library-events.DLT
+    partitions: 3
+    replicas: ${LIBRARY_EVENTS_TOPIC_REPLICAS:1}
+    # batch: offset'ler otomatik commit edilir, manual: listener acknowledge() çağırır
+    ack-mode: ${KAFKA_ACK_MODE:batch}
+    # dlt | db | both | log
+    recovery-mode: ${KAFKA_RECOVERY_MODE:both}
+    retry:
+      max-retries: 2
+      initial-interval: 1s
+      multiplier: 2
+      max-interval: 4s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+        add-additional-paths: true
+      group:
+        readiness:
+          include: readinessState,db,kafkaReadiness
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

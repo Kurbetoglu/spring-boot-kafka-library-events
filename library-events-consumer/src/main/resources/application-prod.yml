@@ -1,0 +1,14 @@
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+  docker:
+    compose:
+      enabled: false
+
+app:
+  kafka:
+    replicas: ${LIBRARY_EVENTS_TOPIC_REPLICAS:3}
