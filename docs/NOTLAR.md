@@ -127,7 +127,7 @@ docker exec -it kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server
 
 - **Statik analiz:** Kod çalıştırılmadan, kaynak kod ve bytecode üzerinden kurallarla incelenir. Derleyicinin
   yakalamadığı hata riskleri, güvenlik açıkları ve bakım zorluğu yaratan kalıplar bulunur.
-- **Mimari:** Scanner (burada Gradle eklentisi) analizi geliştiricinin makinesinde veya CI'da yapar ve raporu
+- **Mimari:** Scanner (burada Maven eklentisi) analizi geliştiricinin makinesinde veya CI'da yapar ve raporu
   sunucuya yollar. Sunucudaki *Compute Engine* raporu işleyip veritabanına yazar, arayüz sonuçları gösterir.
 - **Software qualities:** Bulgular *Security*, *Reliability* ve *Maintainability* olarak sınıflanır,
   önem derecesi Blocker / High / Medium / Low / Info'dur. Her kalite için A–E arası bir not verilir.
@@ -136,4 +136,5 @@ docker exec -it kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server
   **yeni koda** uygulanır: eski borç yavaşça temizlenirken yeni eklenen kodun temiz olması zorunlu tutulur.
 - **Kapsam (coverage):** SonarQube testleri kendisi çalıştırmaz. JaCoCo'nun XML raporunu okur
   (`sonar.coverage.jacoco.xmlReportPaths`).
-  → `build.gradle` içindeki `jacoco` ve `sonar` blokları, `docker-compose-sonar.yml`, `.github/workflows/ci.yml`.
+  → `pom.xml` içindeki `jacoco-maven-plugin`, `sonar-maven-plugin` ve `sonar.*` özellikleri, `docker-compose-sonar.yml`,
+  `.github/workflows/ci.yml`.

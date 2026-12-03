@@ -53,14 +53,14 @@ GitHub Actions · Docker · Kubernetes
 
 ## Çalıştırma
 
-Gereksinimler: **JDK 21** ve **Docker**. Gradle kurulu olmasına gerek yok, `./gradlew` kullanılır.
+Gereksinimler: **JDK 21** ve **Docker**. Maven kurulu olmasına gerek yok, Maven wrapper (`./mvnw`) kullanılır.
 
 ### 1) Bilgisayarda (geliştirme)
 
 ```bash
 docker compose up -d                                  # Kafka :9092, PostgreSQL :5434, Kafka UI :8090
-cd library-events-producer && ./gradlew bootRun       # :8080
-cd library-events-consumer && ./gradlew bootRun       # :8081 (ayrı terminalde)
+cd library-events-producer && ./mvnw spring-boot:run   # :8080
+cd library-events-consumer && ./mvnw spring-boot:run   # :8081 (ayrı terminalde)
 ```
 
 `local` profilinde Spring Boot Docker Compose desteği açık. `docker compose up` çalıştırmayı unutsanız bile
@@ -131,18 +131,20 @@ Offset'i elle commit etmek için `KAFKA_ACK_MODE=manual` ortam değişkeni verin
 ## Testler
 
 ```bash
-cd library-events-producer && ./gradlew test   # MockMvc birim testleri + Embedded Kafka entegrasyon testleri
-cd library-events-consumer && ./gradlew test   # Embedded Kafka + Testcontainers PostgreSQL (Docker gerekir)
+cd library-events-producer && ./mvnw verify   # MockMvc birim testleri + Embedded Kafka entegrasyon testleri
+cd library-events-consumer && ./mvnw verify   # Embedded Kafka + Testcontainers PostgreSQL (Docker gerekir)
 ```
 
 > **Türkçe locale notu:** Gömülü Kafka broker'ı `"classic".toUpperCase()` çağrısını Türkçe locale'de
-> `CLASSİC` yaptığı için açılmıyor. `build.gradle`'daki test görevi bu yüzden JVM'i `en-US` locale ile başlatıyor.
+> `CLASSİC` yaptığı için açılmıyor. `pom.xml`'deki `maven-surefire-plugin` ayarı bu yüzden test JVM'ini `en-US`
+> locale ile başlatıyor.
 
 ## Statik kod analizi (SonarQube)
 
-Her iki servis de `org.sonarqube` Gradle eklentisi ve JaCoCo ile SonarQube'a bağlı. Testler çalışınca JaCoCo
-kapsam raporunu (`build/reports/jacoco/test/jacocoTestReport.xml`) üretir, `sonar` görevi kaynak kodu, derlenmiş
-sınıfları ve bu raporu SonarQube'a gönderir.
+Her iki servis de `sonar-maven-plugin` ve `jacoco-maven-plugin` ile SonarQube'a bağlı. `verify` aşamasında testler
+çalışır ve JaCoCo kapsam raporunu (`target/site/jacoco/jacoco.xml`) üretir; `sonar:sonar` hedefi kaynak kodu,
+derlenmiş sınıfları ve bu raporu SonarQube'a gönderir. Proje anahtarı ve kapsam ayarları `pom.xml`'deki `sonar.*`
+özelliklerinde.
 
 ```bash
 docker compose -f docker-compose-sonar.yml up -d   # http://localhost:9000, ilk girişte admin/admin -> yeni şifre
@@ -152,8 +154,8 @@ SonarQube arayüzünde **My Account → Security** altından bir *Global Analysi
 
 ```bash
 export SONAR_TOKEN=<token>                         # SONAR_HOST_URL verilmezse http://localhost:9000 kullanılır
-cd library-events-producer && ./gradlew test sonar
-cd library-events-consumer && ./gradlew test sonar
+cd library-events-producer && ./mvnw verify sonar:sonar
+cd library-events-consumer && ./mvnw verify sonar:sonar
 ```
 
 | Proje | Satır (ncloc) | Test | Kapsam | Tekrar | Açık bulgu | Quality Gate |

@@ -32,15 +32,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-
-      - uses: gradle/actions/setup-gradle@v6
+          cache: maven
 
       - name: Testler ve kapsam raporu
-        run: ./gradlew test
+        run: ./mvnw -B verify
 
       - name: SonarQube analizi ve Quality Gate kontrolü
         if: env.SONAR_HOST_URL != '' && env.SONAR_TOKEN != ''
-        run: ./gradlew sonar -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=300
+        run: ./mvnw -B sonar:sonar -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=300
 
       - name: Test ve kapsam raporlarını sakla
         if: always()
@@ -48,5 +47,5 @@ jobs:
         with:
           name: ${{ matrix.project }}-raporlar
           path: |
-            ${{ matrix.project }}/build/reports/tests/test
-            ${{ matrix.project }}/build/reports/jacoco/test
+            ${{ matrix.project }}/target/surefire-reports
+            ${{ matrix.project }}/target/site/jacoco

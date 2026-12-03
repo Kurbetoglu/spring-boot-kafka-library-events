@@ -4,7 +4,7 @@
 #   docker compose --profile apps up -d --build -> Yukarıdakilere ek olarak iki servisi de container olarak çalıştırır
 #
 # Kafka dinleyicileri (listeners):
-#   EXTERNAL  localhost:9092              -> Bilgisayardan (IDE / gradlew bootRun) bağlanmak için
+#   EXTERNAL  localhost:9092              -> Bilgisayardan (IDE / mvnw spring-boot:run) bağlanmak için
 #   INTERNAL  kafka:19092                 -> Aynı docker ağındaki container'lar için
 #   DOCKER    host.docker.internal:29092  -> Minikube / Kubernetes pod'ları gibi host dışındaki ortamlar için
 services:

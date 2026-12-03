@@ -3,13 +3,13 @@
 # 1. aşama: uygulamayı derleyip jar'ı katmanlara ayır
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
-COPY gradlew settings.gradle build.gradle ./
-COPY gradle gradle
+COPY mvnw pom.xml ./
+COPY .mvn .mvn
 # Bağımlılıkları ayrı bir katmanda indir; yalnızca kaynak kod değiştiğinde bu adım cache'ten gelir
-RUN ./gradlew dependencies --no-daemon -q > /dev/null
+RUN ./mvnw -B -q dependency:go-offline > /dev/null
 COPY src src
-RUN ./gradlew bootJar --no-daemon -x test \
-    && java -Djarmode=tools -jar build/libs/library-events-consumer-0.0.1-SNAPSHOT.jar extract --layers --launcher --destination extracted
+RUN ./mvnw -B -q package -DskipTests \
+    && java -Djarmode=tools -jar target/library-events-consumer-0.0.1-SNAPSHOT.jar extract --layers --launcher --destination extracted
 
 # 2. aşama: yalnızca JRE ve uygulama katmanları
 FROM eclipse-temurin:21-jre
