@@ -24,9 +24,11 @@
 
 		<!--
 			./mvnw verify sonar:sonar   (Docker açık olmalı: testler Testcontainers ile PostgreSQL başlatır)
-			Sunucu adresi ve token ortam değişkenlerinden okunur: SONAR_HOST_URL (varsayılan http://localhost:9000),
-			SONAR_TOKEN. Kaynak, derlenmiş sınıf ve test dizinleri Maven modelinden otomatik bulunur.
+			Token SONAR_TOKEN ortam değişkeninden okunur. Kaynak, derlenmiş sınıf ve test dizinleri Maven modelinden
+			otomatik bulunur. sonar.host.url açıkça yazılmalı: verilmezse scanner varsayılan olarak SonarQube Cloud'a
+			(sonarcloud.io) bağlanmaya çalışır. SONAR_HOST_URL ortam değişkeni bu değeri ezer (CI'da böyle verilir).
 		-->
+		<sonar.host.url>http://localhost:9000</sonar.host.url>
 		<sonar.projectKey>library-events-consumer</sonar.projectKey>
 		<sonar.projectName>Library Events Consumer</sonar.projectName>
 		<sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
