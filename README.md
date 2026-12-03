@@ -158,7 +158,7 @@ cd library-events-producer && ./mvnw verify sonar:sonar
 cd library-events-consumer && ./mvnw verify sonar:sonar
 ```
 
-| Proje | Satır (ncloc) | Test | Kapsam | Tekrar | Açık bulgu | Quality Gate |
+| Proje | Java satırı (ncloc) | Test | Kapsam | Tekrar | Açık bulgu | Quality Gate |
 |---|---|---|---|---|---|---|
 | producer | 356 | 16 | %81,9 | %0 | 0 | Geçti |
 | consumer | 873 | 17 | %85,5 | %0 | 0 | Geçti |
@@ -172,6 +172,11 @@ cd library-events-consumer && ./mvnw verify sonar:sonar
   yeni kod kapsamı %97'ye çıktı ve gate yeşile döndü.
 - **CI:** `.github/workflows/ci.yml` her push ve PR'da testleri çalıştırır. Depoda `SONAR_HOST_URL` ve `SONAR_TOKEN`
   secret'ları tanımlıysa analiz yapılır ve `sonar.qualitygate.wait=true` ile kırmızı gate pipeline'ı durdurur.
+- **`sonar.host.url` açıkça yazılı olmalı.** Verilmezse `sonar-maven-plugin` 5.x varsayılan olarak SonarQube Cloud'a
+  (`sonarcloud.io`) bağlanmaya çalışır ve token'ı oraya gönderir; Maven'a geçişte bu yaşandı (HTTP 403). `pom.xml`'de
+  `http://localhost:9000` yazılı, `SONAR_HOST_URL` ortam değişkeni bu değeri ezer.
+- Maven scanner'ı `pom.xml`'i de XML olarak analiz eder; SonarQube'daki toplam satır sayısı bu yüzden Java satırından
+  fazladır (producer: 356 Java + 116 XML).
 - Analizi değişiklikleri commit ettikten sonra çalıştırın. SonarQube yeni kodu ve satır sahiplerini `git blame` ile
   bulur; commit edilmemiş dosyalar için "Missing blame information" uyarısı verir.
 
