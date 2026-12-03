@@ -1,0 +1,73 @@
+# Library Events Producer: ConfigMap + Deployment + Service
+# Kafka, host makinede docker-compose ile çalışır; pod'lar host.docker.internal:29092 üzerinden bağlanır.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: library-events-producer-config
+data:
+  SPRING_PROFILES_ACTIVE: prod
+  KAFKA_BOOTSTRAP_SERVERS: host.docker.internal:29092
+  LIBRARY_EVENTS_TOPIC_REPLICAS: "1"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: library-events-producer
+  labels:
+    app: library-events-producer
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: library-events-producer
+  template:
+    metadata:
+      labels:
+        app: library-events-producer
+    spec:
+      containers:
+        - name: library-events-producer
+          image: library-events-producer:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: library-events-producer-config
+          resources:
+            requests:
+              cpu: 250m
+              memory: 384Mi
+            limits:
+              memory: 512Mi
+          # Uygulama açılana kadar liveness/readiness kontrollerini başlatma
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 24
+          # Başarısız olursa pod yeniden başlatılır
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 10
+          # Başarısız olursa (ör. Kafka'ya ulaşılamıyor) pod Service'ten çıkarılır, trafik almaz
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: library-events-producer
+spec:
+  type: ClusterIP
+  selector:
+    app: library-events-producer
+  ports:
+    - port: 8080
+      targetPort: 8080

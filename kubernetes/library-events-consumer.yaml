@@ -1,0 +1,84 @@
+# Library Events Consumer: ConfigMap + Secret + Deployment + Service
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: library-events-consumer-config
+data:
+  SPRING_PROFILES_ACTIVE: prod
+  KAFKA_BOOTSTRAP_SERVERS: host.docker.internal:29092
+  DB_URL: jdbc:postgresql://host.docker.internal:5434/library_events
+  LIBRARY_EVENTS_TOPIC_REPLICAS: "1"
+  KAFKA_RECOVERY_MODE: both
+---
+# Örnek amaçlıdır. Gerçek ortamda Secret'lar repoya konmaz (Sealed Secrets, Vault vb. kullanılır).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: library-events-consumer-db
+type: Opaque
+stringData:
+  DB_USERNAME: library
+  DB_PASSWORD: library
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: library-events-consumer
+  labels:
+    app: library-events-consumer
+spec:
+  # Topic 3 partition'lı; aynı consumer group'ta 3'ten fazla pod boşta bekler
+  replicas: 1
+  selector:
+    matchLabels:
+      app: library-events-consumer
+  template:
+    metadata:
+      labels:
+        app: library-events-consumer
+    spec:
+      containers:
+        - name: library-events-consumer
+          image: library-events-consumer:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: library-events-consumer-config
+            - secretRef:
+                name: library-events-consumer-db
+          resources:
+            requests:
+              cpu: 250m
+              memory: 384Mi
+            limits:
+              memory: 640Mi
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8081
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: library-events-consumer
+spec:
+  type: ClusterIP
+  selector:
+    app: library-events-consumer
+  ports:
+    - port: 8081
+      targetPort: 8081

@@ -1,0 +1,28 @@
+# NGINX Ingress Controller gerektirir (minikube addons enable ingress).
+# /etc/hosts dosyasına "127.0.0.1 library.local" ekleyip `minikube tunnel` çalıştırın.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: library-events
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: library.local
+      http:
+        paths:
+          - path: /producer(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: library-events-producer
+                port:
+                  number: 8080
+          - path: /consumer(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: library-events-consumer
+                port:
+                  number: 8081
