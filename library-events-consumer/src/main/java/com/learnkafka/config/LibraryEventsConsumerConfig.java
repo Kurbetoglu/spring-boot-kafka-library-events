@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.listener.DefaultErrorHandler;
@@ -60,7 +61,8 @@ public class LibraryEventsConsumerConfig {
         errorHandler.addNotRetryableExceptions(IllegalArgumentException.class, DataIntegrityViolationException.class);
         errorHandler.setRetryListeners((record, ex, deliveryAttempt) ->
                 log.warn("Kayıt işlenemedi, deneme={}, topic={}, partition={}, offset={}, hata={}",
-                        deliveryAttempt, record.topic(), record.partition(), record.offset(), ex.getMessage()));
+                        deliveryAttempt, record.topic(), record.partition(), record.offset(),
+                        NestedExceptionUtils.getMostSpecificCause(ex).getMessage()));
         return errorHandler;
     }
 }
