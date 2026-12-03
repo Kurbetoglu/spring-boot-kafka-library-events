@@ -33,4 +33,6 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// Türkçe locale'de Kafka'nın "classic".toUpperCase() çağrısı "CLASSİC" üretip gömülü broker'ı bozuyor
+	jvmArgs '-Duser.language=en', '-Duser.country=US'
 }
