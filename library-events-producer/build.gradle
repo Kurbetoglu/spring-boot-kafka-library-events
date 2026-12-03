@@ -2,6 +2,8 @@ plugins {
 	id 'java'
 	id 'org.springframework.boot' version '4.2.0'
 	id 'io.spring.dependency-management' version '1.1.7'
+	id 'jacoco'
+	id 'org.sonarqube' version '7.6.0.18749'
 }
 
 group = 'com.learnkafka'
@@ -35,4 +37,37 @@ tasks.named('test') {
 	useJUnitPlatform()
 	// Türkçe locale'de Kafka'nın "classic".toUpperCase() çağrısı "CLASSİC" üretip gömülü broker'ı bozuyor
 	jvmArgs '-Duser.language=en', '-Duser.country=US'
+	// Her test çalışmasından sonra SonarQube'un okuyacağı kapsam (coverage) raporu üretilir
+	finalizedBy 'jacocoTestReport'
+}
+
+jacoco {
+	toolVersion = '0.8.16'
+}
+
+tasks.named('jacocoTestReport') {
+	dependsOn 'test'
+	reports {
+		xml.required = true   // SonarQube XML raporu okur
+		html.required = true  // build/reports/jacoco/test/html/index.html
+	}
+}
+
+// ./gradlew test sonar
+// Sunucu adresi ve token ortam değişkenlerinden okunur: SONAR_HOST_URL (varsayılan http://localhost:9000), SONAR_TOKEN
+sonar {
+	properties {
+		property 'sonar.projectKey', 'library-events-producer'
+		property 'sonar.projectName', 'Library Events Producer'
+		property 'sonar.host.url', System.getenv('SONAR_HOST_URL') ?: 'http://localhost:9000'
+		property 'sonar.coverage.jacoco.xmlReportPaths',
+				layout.buildDirectory.file('reports/jacoco/test/jacocoTestReport.xml').get().asFile.path
+		// main metodu dışında mantık içermeyen sınıflar kapsam hesabına katılmaz
+		property 'sonar.coverage.exclusions', '**/*Application.java'
+	}
+}
+
+// "./gradlew test sonar" birlikte çalıştırıldığında analiz, kapsam raporu yazıldıktan sonra başlar
+tasks.named('sonar') {
+	mustRunAfter 'jacocoTestReport'
 }

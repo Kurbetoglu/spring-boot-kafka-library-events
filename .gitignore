@@ -10,3 +10,10 @@
 build/
 .gradle/
 out/
+
+# SonarQube scanner önbelleği
+.sonar/
+.scannerwork/
+
+# Yerel sunum dosyaları (kurum şablonu içerir, depoya eklenmez)
+sunum/
