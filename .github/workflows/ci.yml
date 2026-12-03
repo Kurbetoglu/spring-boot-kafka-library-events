@@ -1,0 +1,52 @@
+# Her push ve pull request'te iki servis için testleri çalıştırır, JaCoCo kapsam raporunu üretir ve
+# SonarQube analizi yapar. Analiz adımı yalnızca depo ayarlarında SONAR_HOST_URL ve SONAR_TOKEN
+# secret'ları tanımlıysa çalışır; Quality Gate kırmızıysa iş (job) başarısız olur.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [library-events-producer, library-events-consumer]
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    env:
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # SonarQube, yeni kodu ve satırların sahibini git geçmişinden (blame) bulur; sığ klon yetmez
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Testler ve kapsam raporu
+        run: ./gradlew test
+
+      - name: SonarQube analizi ve Quality Gate kontrolü
+        if: env.SONAR_HOST_URL != '' && env.SONAR_TOKEN != ''
+        run: ./gradlew sonar -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=300
+
+      - name: Test ve kapsam raporlarını sakla
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.project }}-raporlar
+          path: |
+            ${{ matrix.project }}/build/reports/tests/test
+            ${{ matrix.project }}/build/reports/jacoco/test
