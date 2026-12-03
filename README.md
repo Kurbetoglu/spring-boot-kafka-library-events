@@ -1,0 +1,171 @@
+# Library Inventory — Spring Boot & Apache Kafka
+
+Kütüphaneye eklenen ve güncellenen kitapları **event-driven** mimariyle işleyen iki mikroservis.
+Udemy'deki **"Kafka MicroServices with Spring Boot, Docker, Kubernetes, AI"** (Pragmatic Code School) kursunun
+projesi takip edilerek yazıldı.
+
+```mermaid
+flowchart LR
+    C[İstemci] -- "POST / PUT /v1/libraryevents" --> P[library-events-producer<br/>:8080]
+    P -- "KafkaTemplate<br/>(transactional, idempotent)" --> T[(Kafka topic<br/>library-events<br/>3 partition)]
+    T -- "@KafkaListener<br/>(3 thread, read_committed)" --> CO[library-events-consumer<br/>:8081]
+    CO -- "JPA + Flyway" --> DB[(PostgreSQL)]
+    CO -. "retry'lar bitince" .-> DLT[(library-events.DLT)]
+    CO -. "retry'lar bitince" .-> F[(library_event_failure<br/>tablosu)]
+```
+
+| Servis | Görevi |
+|---|---|
+| `library-events-producer` | REST isteğini doğrular, `LibraryEvent`'i JSON olarak `library-events` topic'ine yazar. |
+| `library-events-consumer` | Topic'i dinler, `NEW` event'leri kaydeder, `UPDATE` event'leri uygular. Hatalı kayıtları retry eder; düzelmezse DLT'ye ve hata tablosuna yazar. Kitap CRUD ve sorgu endpoint'leri sunar. |
+
+## Teknolojiler
+
+Java 21 · Spring Boot 4.2 · Spring Kafka 4.2 · Apache Kafka 4.3 (KRaft, ZooKeeper yok) · PostgreSQL 17 · Flyway ·
+springdoc-openapi (Swagger) · Spring Boot Actuator · JUnit 5 · Embedded Kafka · Testcontainers · Docker · Kubernetes
+
+## Proje yapısı
+
+```text
+.
+├── docker-compose.yml               # Kafka (tek broker) + PostgreSQL + Kafka UI (+ servisler, "apps" profili)
+├── docker-compose-multi-broker.yml  # 3 broker'lı Kafka kümesi (replikasyon/ISR denemeleri için)
+├── docs/NOTLAR.md                   # Kurs boyunca öğrenilen kavramların Türkçe özeti
+├── kubernetes/                      # Deployment, Service, ConfigMap, Secret, Ingress
+├── library-events-producer/
+│   └── src/main/java/com/learnkafka
+│       ├── controller/  LibraryEventsController, LibraryEventsControllerAdvice
+│       ├── service/     LibraryEventService (iş kuralları, @Transactional)
+│       ├── producer/    LibraryEventsProducer (async, sync, executeInTransaction)
+│       ├── config/      topic oluşturma, ayarlar, OpenAPI
+│       └── health/      KafkaReadinessHealthIndicator
+└── library-events-consumer/
+    └── src/main/java/com/learnkafka
+        ├── consumer/    @KafkaListener (otomatik ve manuel ack), LibraryEventRecoverer
+        ├── config/      DefaultErrorHandler (retry + recovery), topic'ler
+        ├── service/     LibraryEventService, BookService, FailureRecordService
+        ├── entity/      LibraryEvent, Book, LibraryEventFailure
+        └── controller/  BookController, LibraryEventController
+```
+
+## Çalıştırma
+
+Gereksinimler: **JDK 21** ve **Docker**. Gradle kurulu olmasına gerek yok, `./gradlew` kullanılır.
+
+### 1) Bilgisayarda (geliştirme)
+
+```bash
+docker compose up -d                                  # Kafka :9092, PostgreSQL :5434, Kafka UI :8090
+cd library-events-producer && ./gradlew bootRun       # :8080
+cd library-events-consumer && ./gradlew bootRun       # :8081 (ayrı terminalde)
+```
+
+`local` profilinde Spring Boot Docker Compose desteği açık. `docker compose up` çalıştırmayı unutsanız bile
+`bootRun` kök dizindeki `docker-compose.yml`'yi kendisi ayağa kaldırır.
+
+### 2) Her şey container olarak
+
+```bash
+docker compose --profile apps up -d --build
+```
+
+### Adresler
+
+| Adres | Açıklama |
+|---|---|
+| http://localhost:8080/swagger-ui.html | Producer Swagger |
+| http://localhost:8081/swagger-ui.html | Consumer Swagger |
+| http://localhost:8080/actuator/health | Producer sağlık durumu (Kafka dahil) |
+| http://localhost:8081/actuator/health | Consumer sağlık durumu (Kafka + DB) |
+| http://localhost:8090 | Kafka UI (topic'ler, mesajlar, consumer group'lar) |
+
+## Örnek istekler
+
+```bash
+# Yeni kitap (asenkron gönderim, 201)
+curl -i -X POST localhost:8080/v1/libraryevents -H 'Content-Type: application/json' -d '{
+  "libraryEventId": null, "libraryEventType": "NEW",
+  "book": {"bookId": 456, "bookName": "Kafka Using Spring Boot", "bookAuthor": "Dilip"}
+}'
+
+# Consumer'ın kaydettiği event'ler (libraryEventId'yi buradan alın)
+curl localhost:8081/v1/libraryevents
+
+# Güncelleme (senkron gönderim; libraryEventId Kafka mesaj anahtarı olur)
+curl -i -X PUT localhost:8080/v1/libraryevents -H 'Content-Type: application/json' -d '{
+  "libraryEventId": 1, "libraryEventType": "UPDATE",
+  "book": {"bookId": 456, "bookName": "Kafka Using Spring Boot 2.Baskı", "bookAuthor": "Dilip"}
+}'
+
+# Tek transaction içinde birden fazla event
+curl -i -X POST localhost:8080/v1/libraryevents/batch -H 'Content-Type: application/json' -d '[
+  {"libraryEventType": "NEW", "book": {"bookId": 1, "bookName": "Clean Code", "bookAuthor": "Robert C. Martin"}},
+  {"libraryEventType": "NEW", "book": {"bookId": 2, "bookName": "Refactoring", "bookAuthor": "Martin Fowler"}}
+]'
+
+# Retry'ı gözlemlemek için: id=999 consumer'da geçici hata üretir (1 deneme + 2 retry, sonra DLT + tablo)
+curl -i -X PUT localhost:8080/v1/libraryevents -H 'Content-Type: application/json' -d '{
+  "libraryEventId": 999, "libraryEventType": "UPDATE",
+  "book": {"bookId": 1, "bookName": "x", "bookAuthor": "y"}
+}'
+
+# İşlenemeyen kayıtlar
+curl localhost:8081/v1/libraryevents/failures
+curl localhost:8081/v1/books
+```
+
+## Hata yönetimi (consumer)
+
+| Durum | Exception | Retry? | Sonuç |
+|---|---|---|---|
+| Bozuk JSON | `DeserializationException` | Hayır | Ham mesaj DLT'ye ve tabloya yazılır, listener hiç çağrılmaz |
+| UPDATE'te id yok, olmayan id, aynı bookId ile ikinci NEW | `IllegalArgumentException` | Hayır | DLT + tablo |
+| Geçici DB hatası (id=999 simülasyonu) | `RecoverableDataAccessException` | Evet, 2 kez (1 sn, 2 sn) | Denemeler biterse DLT + tablo |
+
+Recovery stratejisi `app.kafka.recovery-mode` ile değişir: `dlt`, `db`, `both` (varsayılan) ya da `log`.
+Offset'i elle commit etmek için `KAFKA_ACK_MODE=manual` ortam değişkeni verin.
+
+## Testler
+
+```bash
+cd library-events-producer && ./gradlew test   # MockMvc birim testleri + Embedded Kafka entegrasyon testleri
+cd library-events-consumer && ./gradlew test   # Embedded Kafka + Testcontainers PostgreSQL (Docker gerekir)
+```
+
+> **Türkçe locale notu:** Gömülü Kafka broker'ı `"classic".toUpperCase()` çağrısını Türkçe locale'de
+> `CLASSİC` yaptığı için açılmıyor. `build.gradle`'daki test görevi bu yüzden JVM'i `en-US` locale ile başlatıyor.
+
+## Kubernetes (minikube)
+
+```bash
+minikube start
+minikube addons enable ingress
+docker compose up -d                                   # Kafka ve PostgreSQL host'ta çalışmaya devam eder
+minikube image build -t library-events-producer:latest library-events-producer
+minikube image build -t library-events-consumer:latest library-events-consumer
+kubectl apply -f kubernetes/
+kubectl get pods -w
+kubectl port-forward svc/library-events-producer 8080:8080
+```
+
+Pod'lar Kafka'ya `host.docker.internal:29092` ve PostgreSQL'e `host.docker.internal:5434` üzerinden ulaşır.
+Ayarlar ConfigMap'te, veritabanı parolası Secret'ta tutulur. Readiness probe Kafka'ya ulaşılamadığında pod'u
+trafikten çıkarır ama yeniden başlatmaz.
+
+## Kurs bölümleri ve kodda karşılıkları
+
+| Kurs bölümü | Nerede |
+|---|---|
+| Kafka kurulumu, KRaft, CLI ile produce/consume, 3 broker'lı küme | `docker-compose.yml`, `docker-compose-multi-broker.yml`, `docs/NOTLAR.md` |
+| Producer: KafkaTemplate, JsonSerializer, sync/async gönderim, key ile gönderim | `producer/LibraryEventsProducer` |
+| RestControllerAdvice ile hata yönetimi, Spring profilleri | `LibraryEventsControllerAdvice`, `application-*.yml` |
+| Unit ve integration testler (MockMvc, Embedded Kafka) | `library-events-producer/src/test` |
+| Swagger / OpenAPI | `config/OpenApiConfig`, `/swagger-ui.html` |
+| Consumer: @KafkaListener, JsonDeserializer, consumer group, offset yönetimi, concurrency | `consumer/`, `application.yml` |
+| PostgreSQL + Flyway + JPA | `entity/`, `db/migration/` |
+| Reliable producer (acks, retries, idempotence, timeout'lar) | producer `application.yml` |
+| Consumer retry & recovery (DefaultErrorHandler, RetryListener, DLT, hata tablosu) | `config/LibraryEventsConsumerConfig`, `consumer/LibraryEventRecoverer` |
+| Kafka transactions / exactly-once | `LibraryEventService` (`@Transactional`), `sendAllInTransaction`, consumer `read_committed` |
+| Actuator health / readiness | `health/KafkaReadinessHealthIndicator`, `management.*` ayarları |
+| Executable jar, Docker imajı | `Dockerfile` (çok aşamalı, katmanlı jar) |
+| Kubernetes: Deployment, Service, Ingress, ConfigMap, Secret, probe'lar | `kubernetes/` |
