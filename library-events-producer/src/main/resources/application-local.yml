@@ -1,0 +1,10 @@
+spring:
+  kafka:
+    bootstrap-servers: localhost:9092
+  docker:
+    compose:
+      # gradlew bootRun ile çalışırken kök dizindeki docker-compose.yml otomatik ayağa kaldırılır
+      file: ../docker-compose.yml
+      lifecycle-management: start-only
+      skip:
+        in-tests: true

@@ -1,0 +1,55 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: library-events-producer
+  profiles:
+    # local: bilgisayarda çalıştırma (docker-compose ile Kafka), prod: container / Kubernetes
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  kafka:
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.IntegerSerializer
+      # Değeri JSON'a çeviren serializer. StringSerializer kullanılsaydı nesneyi elle JSON'a çevirmemiz gerekirdi.
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      # Güvenilir producer ayarları: tüm in-sync replikalar yazmadan onay verme, idempotent gönderim
+      acks: all
+      retries: 10
+      # Tanımlanınca KafkaTemplate transactional olur ve Spring Boot KafkaTransactionManager oluşturur
+      transaction-id-prefix: library-events-tx-
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+        retry.backoff.ms: 1000
+        request.timeout.ms: 30000
+        delivery.timeout.ms: 120000
+        linger.ms: 5
+        # Consumer tarafı sınıf adına değil kendi DTO'suna göre okuduğu için tip header'ı eklemiyoruz
+        spring.json.add.type.headers: false
+
+app:
+  kafka:
+    topic: library-events
+    partitions: 3
+    replicas: ${LIBRARY_EVENTS_TOPIC_REPLICAS:1}
+    send-timeout: 10s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+        # /livez ve /readyz adreslerini de açar
+        add-additional-paths: true
+      group:
+        readiness:
+          include: readinessState,kafkaReadiness
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
