@@ -39,26 +39,26 @@ public class LibraryEventRecoverer implements ConsumerRecordRecoverer {
     }
 
     @Override
-    public void accept(ConsumerRecord<?, ?> record, Exception exception) {
+    public void accept(ConsumerRecord<?, ?> consumerRecord, Exception exception) {
         log.error("Kayıt kurtarılıyor, mod={}, topic={}, partition={}, offset={}",
-                properties.recoveryMode(), record.topic(), record.partition(), record.offset());
+                properties.recoveryMode(), consumerRecord.topic(), consumerRecord.partition(), consumerRecord.offset());
         switch (properties.recoveryMode()) {
-            case DLT -> deadLetterPublishingRecoverer.accept(record, exception);
-            case DB -> failureRecordService.save(record, exception);
+            case DLT -> deadLetterPublishingRecoverer.accept(consumerRecord, exception);
+            case DB -> failureRecordService.save(consumerRecord, exception);
             case BOTH -> {
-                publishToDeadLetterTopic(record, exception);
-                failureRecordService.save(record, exception);
+                publishToDeadLetterTopic(consumerRecord, exception);
+                failureRecordService.save(consumerRecord, exception);
             }
-            case LOG -> log.error("Kayıt atlandı, offset={}", record.offset(), exception);
+            case LOG -> log.error("Kayıt atlandı, offset={}", consumerRecord.offset(), exception);
         }
     }
 
     /** Hibrit modda DLT'ye yazılamasa bile kayıt tabloya yazılsın diye hata yutulur. */
-    private void publishToDeadLetterTopic(ConsumerRecord<?, ?> record, Exception exception) {
+    private void publishToDeadLetterTopic(ConsumerRecord<?, ?> consumerRecord, Exception exception) {
         try {
-            deadLetterPublishingRecoverer.accept(record, exception);
+            deadLetterPublishingRecoverer.accept(consumerRecord, exception);
         } catch (RuntimeException e) {
-            log.error("Kayıt DLT'ye yazılamadı, yalnızca tabloya kaydedilecek. offset={}", record.offset(), e);
+            log.error("Kayıt DLT'ye yazılamadı, yalnızca tabloya kaydedilecek. offset={}", consumerRecord.offset(), e);
         }
     }
 
@@ -75,6 +75,6 @@ public class LibraryEventRecoverer implements ConsumerRecordRecoverer {
         templates.put(byte[].class, bytesTemplate);
         templates.put(Object.class, jsonTemplate);
         return new DeadLetterPublishingRecoverer(templates,
-                (record, ex) -> new TopicPartition(dltTopic, record.partition()));
+                (consumerRecord, ex) -> new TopicPartition(dltTopic, consumerRecord.partition()));
     }
 }

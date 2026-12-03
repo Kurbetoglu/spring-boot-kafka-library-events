@@ -47,9 +47,9 @@ class LibraryEventsProducerTest {
     void sendSync_basarili_keyVeHeaderIleGonderir() {
         var event = TestEvents.updateEvent(7, 123);
         when(kafkaTemplate.send(any(ProducerRecord.class))).thenAnswer(invocation -> {
-            ProducerRecord<Integer, LibraryEvent> record = invocation.getArgument(0);
+            ProducerRecord<Integer, LibraryEvent> producerRecord = invocation.getArgument(0);
             var metadata = new RecordMetadata(new TopicPartition(TOPIC, 1), 42, 0, 0L, 4, 100);
-            return CompletableFuture.completedFuture(new SendResult<>(record, metadata));
+            return CompletableFuture.completedFuture(new SendResult<>(producerRecord, metadata));
         });
 
         var result = producer.sendSync(event);
@@ -71,7 +71,9 @@ class LibraryEventsProducerTest {
         when(kafkaTemplate.send(any(ProducerRecord.class)))
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("Broker'a ulaşılamadı")));
 
-        assertThatThrownBy(() -> producer.sendSync(TestEvents.updateEvent(7, 123)))
+        var event = TestEvents.updateEvent(7, 123);
+
+        assertThatThrownBy(() -> producer.sendSync(event))
                 .isInstanceOf(LibraryEventPublishException.class)
                 .hasRootCauseMessage("Broker'a ulaşılamadı");
     }
@@ -81,7 +83,9 @@ class LibraryEventsProducerTest {
     void sendSync_zamanAsimi_LibraryEventPublishExceptionFirlatir() {
         when(kafkaTemplate.send(any(ProducerRecord.class))).thenReturn(new CompletableFuture<>());
 
-        assertThatThrownBy(() -> producer.sendSync(TestEvents.updateEvent(7, 123)))
+        var event = TestEvents.updateEvent(7, 123);
+
+        assertThatThrownBy(() -> producer.sendSync(event))
                 .isInstanceOf(LibraryEventPublishException.class);
     }
 

@@ -59,9 +59,9 @@ public class LibraryEventsConsumerConfig {
         // Bu hatalar tekrar denense de düzelmez (bozuk veri, kural ihlali); doğrudan recovery'ye gider.
         // DeserializationException, ClassCastException gibi tipler zaten varsayılan olarak retry edilmez.
         errorHandler.addNotRetryableExceptions(IllegalArgumentException.class, DataIntegrityViolationException.class);
-        errorHandler.setRetryListeners((record, ex, deliveryAttempt) ->
+        errorHandler.setRetryListeners((consumerRecord, ex, deliveryAttempt) ->
                 log.warn("Kayıt işlenemedi, deneme={}, topic={}, partition={}, offset={}, hata={}",
-                        deliveryAttempt, record.topic(), record.partition(), record.offset(),
+                        deliveryAttempt, consumerRecord.topic(), consumerRecord.partition(), consumerRecord.offset(),
                         NestedExceptionUtils.getMostSpecificCause(ex).getMessage()));
         return errorHandler;
     }

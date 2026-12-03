@@ -141,7 +141,7 @@ class LibraryEventsConsumerIntegrationTest {
                 {"libraryEventId":null,"libraryEventType":"UPDATE",
                  "book":{"bookId":111,"bookName":"Kitap","bookAuthor":"Yazar"}}""");
 
-        var dltRecord = awaitDltRecord(record -> record.value().contains("\"bookId\":111"));
+        var dltRecord = awaitDltRecord(consumerRecord -> consumerRecord.value().contains("\"bookId\":111"));
         assertThat(new String(dltRecord.headers().lastHeader("kafka_dlt-exception-message").value()))
                 .contains("libraryEventId zorunludur");
 
@@ -162,7 +162,7 @@ class LibraryEventsConsumerIntegrationTest {
 
         // 1 ilk deneme + 2 retry
         verify(libraryEventServiceSpy, timeout(10_000).times(3)).processLibraryEvent(any());
-        assertThat(awaitDltRecord(record -> record.value().contains("\"bookId\":222")).key()).isEqualTo(999);
+        assertThat(awaitDltRecord(consumerRecord -> consumerRecord.value().contains("\"bookId\":222")).key()).isEqualTo(999);
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
                 assertThat(failureRepository.findAll()).singleElement()
                         .satisfies(failure -> assertThat(failure.getRecordKey()).isEqualTo("999")));
@@ -172,7 +172,7 @@ class LibraryEventsConsumerIntegrationTest {
     void bozukJson_listeneraUlasmadanDltyeAynenYazilir() {
         send(null, "{bu gecerli bir json degil");
 
-        awaitDltRecord(record -> record.value().equals("{bu gecerli bir json degil"));
+        awaitDltRecord(consumerRecord -> consumerRecord.value().equals("{bu gecerli bir json degil"));
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
                 assertThat(failureRepository.findAll()).singleElement()
                         .satisfies(failure -> assertThat(failure.getPayload()).isEqualTo("{bu gecerli bir json degil")));
@@ -195,9 +195,9 @@ class LibraryEventsConsumerIntegrationTest {
     private ConsumerRecord<Integer, String> awaitDltRecord(Predicate<ConsumerRecord<Integer, String>> filter) {
         var matching = new ArrayList<ConsumerRecord<Integer, String>>();
         await().atMost(Duration.ofSeconds(15)).until(() -> {
-            dltConsumer.poll(Duration.ofMillis(200)).forEach(record -> {
-                if (filter.test(record)) {
-                    matching.add(record);
+            dltConsumer.poll(Duration.ofMillis(200)).forEach(consumerRecord -> {
+                if (filter.test(consumerRecord)) {
+                    matching.add(consumerRecord);
                 }
             });
             return !matching.isEmpty();

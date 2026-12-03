@@ -45,8 +45,8 @@ public class LibraryEventService {
     }
 
     @Transactional
-    public void processLibraryEvent(ConsumerRecord<Integer, LibraryEventDto> record) {
-        var event = record.value();
+    public void processLibraryEvent(ConsumerRecord<Integer, LibraryEventDto> consumerRecord) {
+        var event = consumerRecord.value();
         validate(event);
 
         if (Integer.valueOf(SIMULATED_TRANSIENT_ERROR_ID).equals(event.libraryEventId())) {

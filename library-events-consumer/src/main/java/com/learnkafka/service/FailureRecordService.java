@@ -32,18 +32,18 @@ public class FailureRecordService {
     }
 
     @Transactional
-    public void save(ConsumerRecord<?, ?> record, Exception exception) {
+    public void save(ConsumerRecord<?, ?> consumerRecord, Exception exception) {
         Throwable rootCause = NestedExceptionUtils.getMostSpecificCause(exception);
         var failure = new LibraryEventFailure(
-                record.topic(),
-                record.partition(),
-                record.offset(),
-                record.key() == null ? null : record.key().toString(),
-                payloadOf(record, exception),
+                consumerRecord.topic(),
+                consumerRecord.partition(),
+                consumerRecord.offset(),
+                consumerRecord.key() == null ? null : consumerRecord.key().toString(),
+                payloadOf(consumerRecord, exception),
                 rootCause.getClass().getName(),
                 rootCause.getMessage());
         repository.save(failure);
-        log.warn("Başarısız kayıt tabloya yazıldı. id={}, offset={}", failure.getId(), record.offset());
+        log.warn("Başarısız kayıt tabloya yazıldı. id={}, offset={}", failure.getId(), consumerRecord.offset());
     }
 
     @Transactional(readOnly = true)
@@ -51,7 +51,7 @@ public class FailureRecordService {
         return repository.findAll().stream().map(LibraryEventFailureResponse::from).toList();
     }
 
-    private String payloadOf(ConsumerRecord<?, ?> record, Exception exception) {
+    private String payloadOf(ConsumerRecord<?, ?> consumerRecord, Exception exception) {
         Throwable cause = exception;
         while (cause != null) {
             if (cause instanceof DeserializationException deserializationException && deserializationException.getData() != null) {
@@ -59,13 +59,13 @@ public class FailureRecordService {
             }
             cause = cause.getCause();
         }
-        if (record.value() == null) {
+        if (consumerRecord.value() == null) {
             return null;
         }
         try {
-            return jsonMapper.writeValueAsString(record.value());
+            return jsonMapper.writeValueAsString(consumerRecord.value());
         } catch (RuntimeException e) {
-            return String.valueOf(record.value());
+            return String.valueOf(consumerRecord.value());
         }
     }
 }

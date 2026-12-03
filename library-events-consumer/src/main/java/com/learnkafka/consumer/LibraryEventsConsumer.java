@@ -28,9 +28,9 @@ public class LibraryEventsConsumer {
 
     // idIsGroup=false: listener id'si group.id olarak kullanılmasın, spring.kafka.consumer.group-id geçerli olsun
     @KafkaListener(id = LISTENER_ID, idIsGroup = false, topics = "${app.kafka.topic}")
-    public void onMessage(ConsumerRecord<Integer, LibraryEventDto> record) {
+    public void onMessage(ConsumerRecord<Integer, LibraryEventDto> consumerRecord) {
         log.info("Kayıt alındı. partition={}, offset={}, key={}, value={}",
-                record.partition(), record.offset(), record.key(), record.value());
-        libraryEventService.processLibraryEvent(record);
+                consumerRecord.partition(), consumerRecord.offset(), consumerRecord.key(), consumerRecord.value());
+        libraryEventService.processLibraryEvent(consumerRecord);
     }
 }

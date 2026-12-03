@@ -28,10 +28,10 @@ public class LibraryEventsManualAckConsumer {
     }
 
     @KafkaListener(id = LibraryEventsConsumer.LISTENER_ID, idIsGroup = false, topics = "${app.kafka.topic}")
-    public void onMessage(ConsumerRecord<Integer, LibraryEventDto> record, Acknowledgment acknowledgment) {
+    public void onMessage(ConsumerRecord<Integer, LibraryEventDto> consumerRecord, Acknowledgment acknowledgment) {
         log.info("Kayıt alındı (manual ack). partition={}, offset={}, key={}",
-                record.partition(), record.offset(), record.key());
-        libraryEventService.processLibraryEvent(record);
+                consumerRecord.partition(), consumerRecord.offset(), consumerRecord.key());
+        libraryEventService.processLibraryEvent(consumerRecord);
         acknowledgment.acknowledge();
     }
 }

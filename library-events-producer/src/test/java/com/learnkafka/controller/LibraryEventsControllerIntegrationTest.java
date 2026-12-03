@@ -83,10 +83,10 @@ class LibraryEventsControllerIntegrationTest {
                 .andExpect(status().isCreated());
 
         var records = awaitRecords(e -> e.book().bookId() == 1001, 1);
-        var record = records.getFirst();
-        assertThat(record.key()).isNull();
-        assertThat(record.headers().lastHeader("event-source")).isNotNull();
-        assertThat(jsonMapper.readValue(record.value(), LibraryEvent.class)).isEqualTo(event);
+        var consumerRecord = records.getFirst();
+        assertThat(consumerRecord.key()).isNull();
+        assertThat(consumerRecord.headers().lastHeader("event-source")).isNotNull();
+        assertThat(jsonMapper.readValue(consumerRecord.value(), LibraryEvent.class)).isEqualTo(event);
     }
 
     @Test
@@ -96,9 +96,9 @@ class LibraryEventsControllerIntegrationTest {
         mockMvc.perform(put(URL).contentType(MediaType.APPLICATION_JSON).content(jsonMapper.writeValueAsString(event)))
                 .andExpect(status().isOk());
 
-        var record = awaitRecords(e -> e.book().bookId() == 1002, 1).getFirst();
-        assertThat(record.key()).isEqualTo(77);
-        assertThat(jsonMapper.readValue(record.value(), LibraryEvent.class).libraryEventType())
+        var consumerRecord = awaitRecords(e -> e.book().bookId() == 1002, 1).getFirst();
+        assertThat(consumerRecord.key()).isEqualTo(77);
+        assertThat(jsonMapper.readValue(consumerRecord.value(), LibraryEvent.class).libraryEventType())
                 .isEqualTo(LibraryEventType.UPDATE);
     }
 
@@ -137,9 +137,9 @@ class LibraryEventsControllerIntegrationTest {
         var matching = new ArrayList<ConsumerRecord<Integer, String>>();
         long deadline = System.nanoTime() + timeout.toNanos();
         while (System.nanoTime() < deadline && matching.size() < expected) {
-            for (var record : consumer.poll(Duration.ofMillis(200))) {
-                if (filter.test(jsonMapper.readValue(record.value(), LibraryEvent.class))) {
-                    matching.add(record);
+            for (var consumerRecord : consumer.poll(Duration.ofMillis(200))) {
+                if (filter.test(jsonMapper.readValue(consumerRecord.value(), LibraryEvent.class))) {
+                    matching.add(consumerRecord);
                 }
             }
         }
