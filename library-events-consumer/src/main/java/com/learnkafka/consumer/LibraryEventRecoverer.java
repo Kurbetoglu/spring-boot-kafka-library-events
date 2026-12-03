@@ -8,6 +8,7 @@ import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.ConsumerRecordRecoverer;
@@ -30,12 +31,20 @@ public class LibraryEventRecoverer implements ConsumerRecordRecoverer {
     private final DeadLetterPublishingRecoverer deadLetterPublishingRecoverer;
     private final FailureRecordService failureRecordService;
 
+    @Autowired
     public LibraryEventRecoverer(LibraryEventsConsumerProperties properties,
                                  KafkaTemplate<Object, Object> kafkaTemplate,
                                  FailureRecordService failureRecordService) {
+        this(properties, createDeadLetterPublishingRecoverer(kafkaTemplate, properties.dltTopic()), failureRecordService);
+    }
+
+    /** Birim testlerinde DLT tarafının mock'lanabilmesi için. */
+    LibraryEventRecoverer(LibraryEventsConsumerProperties properties,
+                          DeadLetterPublishingRecoverer deadLetterPublishingRecoverer,
+                          FailureRecordService failureRecordService) {
         this.properties = properties;
+        this.deadLetterPublishingRecoverer = deadLetterPublishingRecoverer;
         this.failureRecordService = failureRecordService;
-        this.deadLetterPublishingRecoverer = createDeadLetterPublishingRecoverer(kafkaTemplate, properties.dltTopic());
     }
 
     @Override
