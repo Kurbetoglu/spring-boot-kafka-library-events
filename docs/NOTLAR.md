@@ -122,3 +122,18 @@ docker exec -it kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server
   ile katmanlara ayrılır. Kod değişince yalnızca son ve küçük katman yeniden oluşur.
 - Kubernetes'te ayarlar **ConfigMap**'te, parolalar **Secret**'ta tutulur ve `envFrom` ile container'a
   ortam değişkeni olarak verilir. Spring Boot bunları `${DB_URL}` gibi placeholder'larla okur.
+
+## 9. Statik kod analizi: SonarQube
+
+- **Statik analiz:** Kod çalıştırılmadan, kaynak kod ve bytecode üzerinden kurallarla incelenir. Derleyicinin
+  yakalamadığı hata riskleri, güvenlik açıkları ve bakım zorluğu yaratan kalıplar bulunur.
+- **Mimari:** Scanner (burada Gradle eklentisi) analizi geliştiricinin makinesinde veya CI'da yapar ve raporu
+  sunucuya yollar. Sunucudaki *Compute Engine* raporu işleyip veritabanına yazar, arayüz sonuçları gösterir.
+- **Software qualities:** Bulgular *Security*, *Reliability* ve *Maintainability* olarak sınıflanır,
+  önem derecesi Blocker / High / Medium / Low / Info'dur. Her kalite için A–E arası bir not verilir.
+- **Quality Profile:** Bir dil için hangi kuralların aktif olduğu. Projede `Sonar way comprehensive` kullanılıyor.
+- **Quality Gate:** Analizin geçip geçmediğine karar veren koşullar. *Clean as You Code* yaklaşımıyla koşullar
+  **yeni koda** uygulanır: eski borç yavaşça temizlenirken yeni eklenen kodun temiz olması zorunlu tutulur.
+- **Kapsam (coverage):** SonarQube testleri kendisi çalıştırmaz. JaCoCo'nun XML raporunu okur
+  (`sonar.coverage.jacoco.xmlReportPaths`).
+  → `build.gradle` içindeki `jacoco` ve `sonar` blokları, `docker-compose-sonar.yml`, `.github/workflows/ci.yml`.

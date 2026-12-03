@@ -22,7 +22,8 @@ flowchart LR
 ## Teknolojiler
 
 Java 21 · Spring Boot 4.2 · Spring Kafka 4.2 · Apache Kafka 4.3 (KRaft, ZooKeeper yok) · PostgreSQL 17 · Flyway ·
-springdoc-openapi (Swagger) · Spring Boot Actuator · JUnit 5 · Embedded Kafka · Testcontainers · Docker · Kubernetes
+springdoc-openapi (Swagger) · Spring Boot Actuator · JUnit 5 · Embedded Kafka · Testcontainers · JaCoCo · SonarQube ·
+GitHub Actions · Docker · Kubernetes
 
 ## Proje yapısı
 
@@ -30,6 +31,8 @@ springdoc-openapi (Swagger) · Spring Boot Actuator · JUnit 5 · Embedded Kafka
 .
 ├── docker-compose.yml               # Kafka (tek broker) + PostgreSQL + Kafka UI (+ servisler, "apps" profili)
 ├── docker-compose-multi-broker.yml  # 3 broker'lı Kafka kümesi (replikasyon/ISR denemeleri için)
+├── docker-compose-sonar.yml         # SonarQube Community Build + kendi PostgreSQL'i (statik kod analizi)
+├── .github/workflows/ci.yml         # Test + JaCoCo + SonarQube analizi ve Quality Gate kontrolü
 ├── docs/NOTLAR.md                   # Kurs boyunca öğrenilen kavramların Türkçe özeti
 ├── kubernetes/                      # Deployment, Service, ConfigMap, Secret, Ingress
 ├── library-events-producer/
@@ -134,6 +137,41 @@ cd library-events-consumer && ./gradlew test   # Embedded Kafka + Testcontainers
 
 > **Türkçe locale notu:** Gömülü Kafka broker'ı `"classic".toUpperCase()` çağrısını Türkçe locale'de
 > `CLASSİC` yaptığı için açılmıyor. `build.gradle`'daki test görevi bu yüzden JVM'i `en-US` locale ile başlatıyor.
+
+## Statik kod analizi (SonarQube)
+
+Her iki servis de `org.sonarqube` Gradle eklentisi ve JaCoCo ile SonarQube'a bağlı. Testler çalışınca JaCoCo
+kapsam raporunu (`build/reports/jacoco/test/jacocoTestReport.xml`) üretir, `sonar` görevi kaynak kodu, derlenmiş
+sınıfları ve bu raporu SonarQube'a gönderir.
+
+```bash
+docker compose -f docker-compose-sonar.yml up -d   # http://localhost:9000, ilk girişte admin/admin -> yeni şifre
+```
+
+SonarQube arayüzünde **My Account → Security** altından bir *Global Analysis Token* üretin, sonra:
+
+```bash
+export SONAR_TOKEN=<token>                         # SONAR_HOST_URL verilmezse http://localhost:9000 kullanılır
+cd library-events-producer && ./gradlew test sonar
+cd library-events-consumer && ./gradlew test sonar
+```
+
+| Proje | Satır (ncloc) | Test | Kapsam | Tekrar | Açık bulgu | Quality Gate |
+|---|---|---|---|---|---|---|
+| producer | 356 | 16 | %81,9 | %0 | 0 | Geçti |
+| consumer | 873 | 17 | %85,5 | %0 | 0 | Geçti |
+
+- **Quality Profile:** Projeler `Sonar way comprehensive` (608 Java kuralı) ile analiz ediliyor. Varsayılan
+  `Sonar way core` (263 kural) hiç bulgu üretmemişti; geniş profil 19 bulgu buldu (17× `java:S6213` —
+  `record` adlı değişkenler, 2× `java:S5778` — `assertThatThrownBy` lambda'sında birden fazla çağrı). Hepsi düzeltildi.
+- **Quality Gate:** Varsayılan `Sonar way`: yeni kodda 0 bulgu, en az %80 kapsam, en fazla %3 tekrar. Düzeltmeler
+  sırasında dokunulan satırlar yeni kod sayıldığı için consumer, yeni kod kapsamı %72,4'te kalınca kırmızıya düştü.
+  `LibraryEventRecoverer`, `LibraryEventsManualAckConsumer` ve `FailureRecordService` için birim testleri yazılınca
+  yeni kod kapsamı %97'ye çıktı ve gate yeşile döndü.
+- **CI:** `.github/workflows/ci.yml` her push ve PR'da testleri çalıştırır. Depoda `SONAR_HOST_URL` ve `SONAR_TOKEN`
+  secret'ları tanımlıysa analiz yapılır ve `sonar.qualitygate.wait=true` ile kırmızı gate pipeline'ı durdurur.
+- Analizi değişiklikleri commit ettikten sonra çalıştırın. SonarQube yeni kodu ve satır sahiplerini `git blame` ile
+  bulur; commit edilmemiş dosyalar için "Missing blame information" uyarısı verir.
 
 ## Kubernetes (minikube)
 
